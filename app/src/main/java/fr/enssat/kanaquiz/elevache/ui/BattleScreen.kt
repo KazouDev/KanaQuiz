@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import fr.enssat.kanaquiz.elevache.BattlePhase
 import fr.enssat.kanaquiz.elevache.BattleViewModel
+import fr.enssat.kanaquiz.elevache.instructionOf
 import fr.enssat.kanaquiz.elevache.battle.BattleQuestion
 import fr.enssat.kanaquiz.elevache.battle.DRAW
 import fr.enssat.kanaquiz.elevache.battle.QuestionKind
@@ -243,6 +244,7 @@ private fun WaitingReady(viewModel: BattleViewModel) {
 @Composable
 private fun Playing(viewModel: BattleViewModel) {
     Scores(viewModel)
+    ResultBars(viewModel, viewModel.questionNumber)
 
     val question = viewModel.question
     if (question == null) {
@@ -266,6 +268,16 @@ private fun Playing(viewModel: BattleViewModel) {
             myAnswer = viewModel.myAnswer,
             correctAnswer = viewModel.correctAnswer,
             onClick = { viewModel.selectAnswer(answer) }
+        )
+    }
+
+    val correctAnswer = viewModel.correctAnswer
+    val opponentAnswer = viewModel.opponentAnswer
+    if (correctAnswer != null && opponentAnswer != null) {
+        Text(
+            text = "${viewModel.opponentName ?: "Adversaire"} a répondu : $opponentAnswer",
+            color = if (opponentAnswer == correctAnswer) CorrectGreen else WrongRed,
+            style = MaterialTheme.typography.titleMedium
         )
     }
 
@@ -305,9 +317,17 @@ private fun Scores(viewModel: BattleViewModel) {
 }
 
 @Composable
+private fun ResultBars(viewModel: BattleViewModel, currentIndex: Int) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        PlayerResultBar(viewModel.myName, viewModel.myResults(), currentIndex)
+        PlayerResultBar(viewModel.opponentName ?: "Adversaire", viewModel.opponentResults(), currentIndex)
+    }
+}
+
+@Composable
 private fun QuestionCard(question: BattleQuestion) {
     val promptInJapanese = question.kind == QuestionKind.KANJI
-    val instruction = if (promptInJapanese) "Que signifie ce kanji ?" else "Quel kanji a cette signification ?"
+    val instruction = instructionOf(question.kind)
 
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(
@@ -384,8 +404,10 @@ private fun Finished(viewModel: BattleViewModel, onQuit: () -> Unit) {
         color = MaterialTheme.colorScheme.primary
     )
     Scores(viewModel)
+    ResultBars(viewModel, -1)
     Spacer(modifier = Modifier.height(16.dp))
     Button(onClick = onQuit, modifier = Modifier.fillMaxWidth()) {
         Text("Retour à l'accueil")
     }
+    GameHistory(viewModel.history)
 }

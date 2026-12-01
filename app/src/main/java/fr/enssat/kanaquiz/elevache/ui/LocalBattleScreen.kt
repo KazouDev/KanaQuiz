@@ -7,6 +7,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -14,7 +16,12 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
@@ -24,7 +31,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import fr.enssat.kanaquiz.elevache.LOCAL_PLAYER_NAMES
 import fr.enssat.kanaquiz.elevache.LocalBattleViewModel
+import fr.enssat.kanaquiz.elevache.quiz.AnswerResult
 import fr.enssat.kanaquiz.elevache.quiz.Question
 import fr.enssat.kanaquiz.elevache.quiz.QuestionType
 import fr.enssat.kanaquiz.elevache.ui.theme.CorrectGreen
@@ -38,6 +47,28 @@ fun LocalBattleScreen(
     modifier: Modifier = Modifier
 ) {
     if (viewModel.questions.isEmpty()) {
+        return
+    }
+
+    var showHistory by rememberSaveable { mutableStateOf(false) }
+    if (viewModel.isFinished && showHistory) {
+        Column(
+            modifier = modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            Text(
+                text = "${LOCAL_PLAYER_NAMES[0]} ${viewModel.scores[0]} - ${viewModel.scores[1]} ${LOCAL_PLAYER_NAMES[1]}",
+                style = MaterialTheme.typography.titleMedium
+            )
+            Button(onClick = { showHistory = false }, modifier = Modifier.fillMaxWidth()) {
+                Text("Retour")
+            }
+            GameHistory(viewModel.history)
+        }
         return
     }
 
@@ -57,6 +88,7 @@ fun LocalBattleScreen(
                     myScore = myScore,
                     otherScore = otherScore,
                     onReplay = { viewModel.replay() },
+                    onHistory = { showHistory = true },
                     onHome = onHome,
                     modifier = panelModifier
                 )
@@ -67,7 +99,10 @@ fun LocalBattleScreen(
                     total = viewModel.questions.size,
                     myScore = myScore,
                     otherScore = otherScore,
+                    myResults = viewModel.playerResults[player],
+                    otherResults = viewModel.playerResults[1 - player],
                     myAnswer = viewModel.answers[player],
+                    otherAnswer = viewModel.answers[1 - player],
                     showCorrection = viewModel.showCorrection,
                     onSelect = { viewModel.selectAnswer(player, it) },
                     modifier = panelModifier
@@ -110,7 +145,10 @@ private fun PlayerPanel(
     total: Int,
     myScore: Int,
     otherScore: Int,
+    myResults: List<AnswerResult>,
+    otherResults: List<AnswerResult>,
     myAnswer: String?,
+    otherAnswer: String?,
     showCorrection: Boolean,
     onSelect: (String) -> Unit,
     modifier: Modifier = Modifier
@@ -133,6 +171,9 @@ private fun PlayerPanel(
             )
         }
 
+        PlayerResultBar("Toi", myResults, number - 1, 12.dp)
+        PlayerResultBar("Adversaire", otherResults, number - 1, 12.dp)
+
         Card(modifier = Modifier
             .fillMaxWidth()
             .weight(1f)) {
@@ -153,6 +194,13 @@ private fun PlayerPanel(
                     fontSize = if (question.type.promptInJapanese) 56.sp else 28.sp,
                     textAlign = TextAlign.Center
                 )
+                if (showCorrection && otherAnswer != null) {
+                    Text(
+                        text = "Adversaire : $otherAnswer",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (otherAnswer == question.correctAnswer) CorrectGreen else WrongRed
+                    )
+                }
                 if (myAnswer != null && !showCorrection) {
                     Text(
                         text = "En attente de l'adversaire…",
@@ -231,6 +279,7 @@ private fun FinishedPanel(
     myScore: Int,
     otherScore: Int,
     onReplay: () -> Unit,
+    onHistory: () -> Unit,
     onHome: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -260,6 +309,9 @@ private fun FinishedPanel(
                 Text("Accueil")
             }
         }
+        TextButton(onClick = onHistory) {
+            Text("Voir l'historique")
+        }
     }
 }
 
@@ -282,7 +334,10 @@ fun PlayerPanelPreview() {
             total = 10,
             myScore = 2,
             otherScore = 1,
+            myResults = listOf(AnswerResult.CORRECT, AnswerResult.WRONG) + List(8) { AnswerResult.NOT_ANSWERED },
+            otherResults = List(2) { AnswerResult.CORRECT } + List(8) { AnswerResult.NOT_ANSWERED },
             myAnswer = null,
+            otherAnswer = null,
             showCorrection = false,
             onSelect = {}
         )

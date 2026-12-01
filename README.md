@@ -18,6 +18,7 @@ Application Android (Kotlin + Jetpack Compose) pour apprendre les hiragana, kata
 Deux joueurs s'affrontent sur le même téléphone, chacun d'un côté de l'écran (l'interface du haut est tournée de 180°).
 Ils reçoivent les mêmes 10 questions de kanji ; la question se termine quand les deux ont répondu, puis la correction s'affiche.
 Une bonne réponse vaut 1 point, le gagnant est celui qui a le plus de points. Les résultats ne sont pas enregistrés.
+Pendant la correction, chaque joueur voit ce qu'a répondu l'autre.
 Le bouton « Arrêter » au milieu de l'écran met fin à la battle.
 
 ## Battle à distance
@@ -26,6 +27,8 @@ Deux joueurs s'affrontent sur les mêmes questions de kanji (kanji -> sens ou se
 en suivant le protocole commun (`join`, `joinACK`, `ready`, `start_game`, `send_question`, `submit_answer`, `end_question`,
 `end_game`, `leave`). Le joueur qui crée la room est l'hôte : il génère les questions, valide les réponses et envoie les scores.
 Avant de créer la room, l'hôte choisit le niveau de la partie (kanji de grade <= ce niveau).
+Pour que le client sache ce qu'a répondu l'hôte, l'hôte envoie aussi son `submit_answer` juste avant `end_question`
+(donc une fois que les deux ont répondu). Les autres implémentations peuvent l'ignorer.
 
 L'URL du serveur et les identifiants fournis par l'enseignant se mettent dans `local.properties` (non versionné) :
 
@@ -34,6 +37,11 @@ battle.serverUrl=https://...
 battle.clientId=...
 battle.clientSecret=...
 ```
+
+## Historique de la partie
+
+À la fin d'un quiz, d'une battle à deux ou d'une battle à distance, l'historique liste chaque question,
+la bonne réponse et ce que chaque joueur a cliqué (en vert si c'est juste, en rouge sinon).
 
 ## Calcul du grade
 

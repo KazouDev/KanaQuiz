@@ -72,3 +72,15 @@ enum class AnswerResult {
     WRONG,
     NOT_ANSWERED
 }
+
+data class PlayerAnswer(
+    val player: String,
+    val answer: String?
+)
+
+data class HistoryEntry(
+    val instruction: String,
+    val prompt: String,
+    val correctAnswer: String,
+    val answers: List<PlayerAnswer>
+)

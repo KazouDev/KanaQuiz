@@ -8,6 +8,8 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import fr.enssat.kanaquiz.elevache.quiz.AnswerResult
+import fr.enssat.kanaquiz.elevache.quiz.HistoryEntry
+import fr.enssat.kanaquiz.elevache.quiz.PlayerAnswer
 import fr.enssat.kanaquiz.elevache.quiz.Question
 import fr.enssat.kanaquiz.elevache.quiz.QuizGenerator
 import fr.enssat.kanaquiz.elevache.quiz.QuizSettings
@@ -31,6 +33,8 @@ class QuizViewModel(application: Application) : AndroidViewModel(application) {
     var questions by mutableStateOf(emptyList<Question>())
         private set
     var results by mutableStateOf(emptyList<AnswerResult>())
+        private set
+    var history by mutableStateOf(emptyList<HistoryEntry>())
         private set
     var index by mutableIntStateOf(0)
         private set
@@ -57,6 +61,7 @@ class QuizViewModel(application: Application) : AndroidViewModel(application) {
         waitJob?.cancel()
         questions = currentGenerator.generate(settings)
         results = List(questions.size) { AnswerResult.NOT_ANSWERED }
+        history = emptyList()
         index = 0
         selectedAnswer = null
         isFinished = false
@@ -80,6 +85,12 @@ class QuizViewModel(application: Application) : AndroidViewModel(application) {
             newResults[index] = AnswerResult.WRONG
         }
         results = newResults
+        history = history + HistoryEntry(
+            instruction = question.type.instruction,
+            prompt = question.prompt,
+            correctAnswer = question.correctAnswer,
+            answers = listOf(PlayerAnswer("Toi", answer))
+        )
 
         if (settings.tts) {
             ttsManager.speak(question.pronunciation, 1.0f)

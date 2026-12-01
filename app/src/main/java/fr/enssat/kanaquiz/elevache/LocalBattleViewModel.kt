@@ -6,11 +6,16 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import fr.enssat.kanaquiz.elevache.quiz.AnswerResult
+import fr.enssat.kanaquiz.elevache.quiz.HistoryEntry
+import fr.enssat.kanaquiz.elevache.quiz.PlayerAnswer
 import fr.enssat.kanaquiz.elevache.quiz.Question
 import fr.enssat.kanaquiz.elevache.quiz.QuizGenerator
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+
+val LOCAL_PLAYER_NAMES = listOf("Joueur du bas", "Joueur du haut")
 
 class LocalBattleViewModel : ViewModel() {
 
@@ -30,6 +35,10 @@ class LocalBattleViewModel : ViewModel() {
         private set
     var isFinished by mutableStateOf(false)
         private set
+    var history by mutableStateOf(emptyList<HistoryEntry>())
+        private set
+    var playerResults by mutableStateOf(listOf(emptyList<AnswerResult>(), emptyList()))
+        private set
 
     fun start(newGenerator: QuizGenerator, newGrade: Int) {
         generator = newGenerator
@@ -46,6 +55,8 @@ class LocalBattleViewModel : ViewModel() {
         scores = listOf(0, 0)
         showCorrection = false
         isFinished = false
+        history = emptyList()
+        playerResults = List(2) { List(questions.size) { AnswerResult.NOT_ANSWERED } }
     }
 
     fun currentQuestion(): Question {
@@ -68,13 +79,28 @@ class LocalBattleViewModel : ViewModel() {
     private fun endQuestion() {
         val correctAnswer = currentQuestion().correctAnswer
         val newScores = scores.toMutableList()
+        val newResults = playerResults.map { it.toMutableList() }
         for (player in 0..1) {
             if (answers[player] == correctAnswer) {
                 newScores[player]++
+                newResults[player][index] = AnswerResult.CORRECT
+            } else {
+                newResults[player][index] = AnswerResult.WRONG
             }
         }
         scores = newScores
+        playerResults = newResults
         showCorrection = true
+        val question = currentQuestion()
+        history = history + HistoryEntry(
+            instruction = question.type.instruction,
+            prompt = question.prompt,
+            correctAnswer = correctAnswer,
+            answers = listOf(
+                PlayerAnswer(LOCAL_PLAYER_NAMES[0], answers[0]),
+                PlayerAnswer(LOCAL_PLAYER_NAMES[1], answers[1])
+            )
+        )
 
         nextJob = viewModelScope.launch {
             delay(1500)

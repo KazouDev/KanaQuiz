@@ -19,6 +19,9 @@ import fr.enssat.kanaquiz.elevache.battle.QuestionKind
 import fr.enssat.kanaquiz.elevache.battle.SendQuestionPayload
 import fr.enssat.kanaquiz.elevache.battle.StartGamePayload
 import fr.enssat.kanaquiz.elevache.battle.SubmitAnswerPayload
+import fr.enssat.kanaquiz.elevache.quiz.AnswerResult
+import fr.enssat.kanaquiz.elevache.quiz.HistoryEntry
+import fr.enssat.kanaquiz.elevache.quiz.PlayerAnswer
 import fr.enssat.kanaquiz.elevache.quiz.Question
 import fr.enssat.kanaquiz.elevache.quiz.QuestionType
 import fr.enssat.kanaquiz.elevache.quiz.QuizGenerator
@@ -105,6 +108,14 @@ class BattleViewModel : ViewModel() {
     var scoreClient by mutableIntStateOf(0)
         private set
     var winner by mutableStateOf<String?>(null)
+        private set
+    var opponentAnswer by mutableStateOf<String?>(null)
+        private set
+    var history by mutableStateOf(emptyList<HistoryEntry>())
+        private set
+    var hostResults by mutableStateOf(emptyList<AnswerResult>())
+        private set
+    var clientResults by mutableStateOf(emptyList<AnswerResult>())
         private set
 
     fun open(grade: Int, newGenerator: QuizGenerator) {
@@ -231,6 +242,10 @@ class BattleViewModel : ViewModel() {
         scoreHost = 0
         scoreClient = 0
         winner = null
+        opponentAnswer = null
+        history = emptyList()
+        hostResults = emptyList()
+        clientResults = emptyList()
         rooms = emptyList()
     }
 
@@ -317,6 +332,8 @@ class BattleViewModel : ViewModel() {
                 gameGrade = payload.grade
                 scoreHost = 0
                 scoreClient = 0
+                history = emptyList()
+                resetResults()
                 phase = BattlePhase.PLAYING
             }
 
@@ -325,14 +342,24 @@ class BattleViewModel : ViewModel() {
                 questionNumber = payload.questionNumber
                 question = payload.question
                 myAnswer = null
+                opponentAnswer = null
                 correctAnswer = null
                 phase = BattlePhase.PLAYING
             }
 
+            Kind.SUBMIT_ANSWER -> {
+                val payload = json.decodeFromJsonElement<SubmitAnswerPayload>(message.payload)
+                if (payload.questionNumber == questionNumber) {
+                    opponentAnswer = payload.answer
+                }
+            }
+
             Kind.END_QUESTION -> {
                 val payload = json.decodeFromJsonElement<EndQuestionPayload>(message.payload)
-                if (payload.questionNumber == questionNumber) {
+                if (payload.questionNumber == questionNumber && correctAnswer == null) {
                     correctAnswer = payload.answer
+                    addToHistory(payload.answer)
+                    saveResults(payload.scoreHost > scoreHost, payload.scoreClient > scoreClient)
                 }
                 scoreHost = payload.scoreHost
                 scoreClient = payload.scoreClient
@@ -357,6 +384,8 @@ class BattleViewModel : ViewModel() {
         amount = questions.size
         scoreHost = 0
         scoreClient = 0
+        history = emptyList()
+        resetResults()
         send(Kind.START_GAME, json.encodeToJsonElement(StartGamePayload(amount, gameGrade)).jsonObject)
         phase = BattlePhase.PLAYING
         sendQuestion(0)
@@ -370,6 +399,7 @@ class BattleViewModel : ViewModel() {
         questionNumber = number
         question = battleQuestion
         myAnswer = null
+        opponentAnswer = null
         correctAnswer = null
         hostAnswer = null
         clientAnswer = null
@@ -388,6 +418,10 @@ class BattleViewModel : ViewModel() {
             scoreClient++
         }
         correctAnswer = answer
+        opponentAnswer = clientAnswer
+        addToHistory(answer)
+        saveResults(hostAnswer == answer, clientAnswer == answer)
+        send(Kind.SUBMIT_ANSWER, json.encodeToJsonElement(SubmitAnswerPayload(questionNumber, hostAnswer ?: "")).jsonObject)
         val payload = EndQuestionPayload(questionNumber, answer, scoreHost, scoreClient)
         send(Kind.END_QUESTION, json.encodeToJsonElement(payload).jsonObject)
 
@@ -399,6 +433,44 @@ class BattleViewModel : ViewModel() {
                 endGame()
             }
         }
+    }
+
+    fun myResults(): List<AnswerResult> {
+        return if (isHost) hostResults else clientResults
+    }
+
+    fun opponentResults(): List<AnswerResult> {
+        return if (isHost) clientResults else hostResults
+    }
+
+    private fun resetResults() {
+        hostResults = List(amount) { AnswerResult.NOT_ANSWERED }
+        clientResults = List(amount) { AnswerResult.NOT_ANSWERED }
+    }
+
+    private fun saveResults(hostCorrect: Boolean, clientCorrect: Boolean) {
+        if (questionNumber >= hostResults.size) {
+            return
+        }
+        val newHost = hostResults.toMutableList()
+        val newClient = clientResults.toMutableList()
+        newHost[questionNumber] = if (hostCorrect) AnswerResult.CORRECT else AnswerResult.WRONG
+        newClient[questionNumber] = if (clientCorrect) AnswerResult.CORRECT else AnswerResult.WRONG
+        hostResults = newHost
+        clientResults = newClient
+    }
+
+    private fun addToHistory(answer: String) {
+        val current = question ?: return
+        history = history + HistoryEntry(
+            instruction = instructionOf(current.kind),
+            prompt = current.enonce,
+            correctAnswer = answer,
+            answers = listOf(
+                PlayerAnswer(myName, myAnswer),
+                PlayerAnswer(opponentName ?: "Adversaire", opponentAnswer)
+            )
+        )
     }
 
     private fun endGame() {
@@ -415,4 +487,11 @@ class BattleViewModel : ViewModel() {
         socket.disconnect()
         super.onCleared()
     }
+}
+
+fun instructionOf(kind: String): String {
+    if (kind == QuestionKind.KANJI) {
+        return QuestionType.CHARACTER_TO_MEANING.instruction
+    }
+    return QuestionType.MEANING_TO_CHARACTER.instruction
 }

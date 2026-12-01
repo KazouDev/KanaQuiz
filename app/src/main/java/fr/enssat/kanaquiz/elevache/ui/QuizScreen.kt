@@ -1,9 +1,6 @@
 package fr.enssat.kanaquiz.elevache.ui
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -11,9 +8,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -35,12 +30,12 @@ import androidx.compose.ui.unit.sp
 import fr.enssat.kanaquiz.elevache.Category
 import fr.enssat.kanaquiz.elevache.QuizViewModel
 import fr.enssat.kanaquiz.elevache.quiz.AnswerResult
+import fr.enssat.kanaquiz.elevache.quiz.HistoryEntry
 import fr.enssat.kanaquiz.elevache.quiz.Question
 import fr.enssat.kanaquiz.elevache.quiz.QuestionType
 import fr.enssat.kanaquiz.elevache.quiz.QuizSettings
 import fr.enssat.kanaquiz.elevache.ui.theme.CorrectGreen
 import fr.enssat.kanaquiz.elevache.ui.theme.MyApplicationTheme
-import fr.enssat.kanaquiz.elevache.ui.theme.UnansweredGrey
 import fr.enssat.kanaquiz.elevache.ui.theme.WrongRed
 
 @Composable
@@ -58,6 +53,7 @@ fun QuizScreen(
         QuizResult(
             score = viewModel.score(),
             results = viewModel.results,
+            history = viewModel.history,
             onReplay = onReplay,
             onSettings = onSettings,
             onHome = onHome,
@@ -205,36 +201,10 @@ private fun AnswerButton(
 }
 
 @Composable
-private fun ResultBar(results: List<AnswerResult>, currentIndex: Int) {
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(6.dp)
-    ) {
-        for ((rowIndex, row) in results.chunked(10).withIndex()) {
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                for ((i, result) in row.withIndex()) {
-                    val color = when (result) {
-                        AnswerResult.CORRECT -> CorrectGreen
-                        AnswerResult.WRONG -> WrongRed
-                        AnswerResult.NOT_ANSWERED -> UnansweredGrey.copy(alpha = 0.4f)
-                    }
-                    var dot = Modifier
-                        .size(24.dp)
-                        .background(color, CircleShape)
-                    if (rowIndex * 10 + i == currentIndex) {
-                        dot = dot.border(2.dp, MaterialTheme.colorScheme.primary, CircleShape)
-                    }
-                    Box(modifier = dot)
-                }
-            }
-        }
-    }
-}
-
-@Composable
 private fun QuizResult(
     score: Int,
     results: List<AnswerResult>,
+    history: List<HistoryEntry>,
     onReplay: () -> Unit,
     onSettings: () -> Unit,
     onHome: () -> Unit,
@@ -250,9 +220,10 @@ private fun QuizResult(
     Column(
         modifier = modifier
             .fillMaxSize()
+            .verticalScroll(rememberScrollState())
             .padding(32.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically)
+        verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         Text(text = "Quiz terminé", style = MaterialTheme.typography.headlineMedium)
         Text(
@@ -273,6 +244,7 @@ private fun QuizResult(
         TextButton(onClick = onHome) {
             Text("Accueil")
         }
+        GameHistory(history)
     }
 }
 
@@ -309,6 +281,7 @@ fun QuizResultPreview() {
         QuizResult(
             score = 7,
             results = List(7) { AnswerResult.CORRECT } + List(3) { AnswerResult.WRONG },
+            history = emptyList(),
             onReplay = {},
             onSettings = {},
             onHome = {}
