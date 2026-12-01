@@ -34,6 +34,8 @@ fun HomeScreen(
     onStats: () -> Unit,
     onQuiz: () -> Unit,
     onExplore: () -> Unit,
+    onLocalBattle: () -> Unit,
+    onBattle: () -> Unit,
     onCredits: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -117,6 +119,24 @@ fun HomeScreen(
             ) {
                 Text("Explorer les caractères", style = MaterialTheme.typography.titleMedium)
             }
+            Spacer(modifier = Modifier.height(12.dp))
+            FilledTonalButton(
+                onClick = onLocalBattle,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(56.dp)
+            ) {
+                Text("Battle à deux", style = MaterialTheme.typography.titleMedium)
+            }
+            Spacer(modifier = Modifier.height(12.dp))
+            FilledTonalButton(
+                onClick = onBattle,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(56.dp)
+            ) {
+                Text("Battle à distance", style = MaterialTheme.typography.titleMedium)
+            }
         }
 
         Spacer(modifier = Modifier.height(24.dp))
@@ -137,6 +157,8 @@ fun HomeScreenPreview() {
             onStats = {},
             onQuiz = {},
             onExplore = {},
+            onLocalBattle = {},
+            onBattle = {},
             onCredits = {}
         )
     }

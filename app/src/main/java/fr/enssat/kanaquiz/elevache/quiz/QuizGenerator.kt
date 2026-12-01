@@ -32,16 +32,45 @@ class QuizGenerator(
                 type = QuestionType.entries.filter { it.isKanji == (category == Category.KANJI) }.random()
             }
 
-            val items = createItems(category, type, settings.grade)
-            val availableItems = items.filter { it.character !in usedCharacters }
-            if (availableItems.isNotEmpty()) {
-                val item = availableItems.random()
-                usedCharacters.add(item.character)
-                val difficulty = if (category == Category.KANJI) settings.grade + 1 else 1
-                questions.add(createQuestion(item, items, type, settings.hint, difficulty))
+            val difficulty = if (category == Category.KANJI) settings.grade + 1 else 1
+            val question = nextQuestion(category, type, settings.grade, settings.hint, difficulty, usedCharacters)
+            if (question != null) {
+                questions.add(question)
             }
         }
         return questions
+    }
+
+    fun generateBattle(grade: Int, count: Int): List<Question> {
+        val questions = mutableListOf<Question>()
+        val usedCharacters = mutableSetOf<String>()
+        val types = listOf(QuestionType.CHARACTER_TO_MEANING, QuestionType.MEANING_TO_CHARACTER)
+
+        repeat(count) {
+            val question = nextQuestion(Category.KANJI, types.random(), grade, false, grade + 1, usedCharacters)
+            if (question != null) {
+                questions.add(question)
+            }
+        }
+        return questions
+    }
+
+    private fun nextQuestion(
+        category: Category,
+        type: QuestionType,
+        grade: Int,
+        hint: Boolean,
+        difficulty: Int,
+        usedCharacters: MutableSet<String>
+    ): Question? {
+        val items = createItems(category, type, grade)
+        val availableItems = items.filter { it.character !in usedCharacters }
+        if (availableItems.isEmpty()) {
+            return null
+        }
+        val item = availableItems.random()
+        usedCharacters.add(item.character)
+        return createQuestion(item, items, type, hint, difficulty)
     }
 
     private fun createItems(category: Category, type: QuestionType, grade: Int): List<Item> {

@@ -13,6 +13,28 @@ Application Android (Kotlin + Jetpack Compose) pour apprendre les hiragana, kata
 - Quiz en mode Mix (tous les caractères et types de questions mélangés), de 5 à 20 questions
 - Grade du joueur affiché sur l'accueil, page de progression avec graphique, chiffres clés et derniers quiz
 
+## Battle à deux
+
+Deux joueurs s'affrontent sur le même téléphone, chacun d'un côté de l'écran (l'interface du haut est tournée de 180°).
+Ils reçoivent les mêmes 10 questions de kanji ; la question se termine quand les deux ont répondu, puis la correction s'affiche.
+Une bonne réponse vaut 1 point, le gagnant est celui qui a le plus de points. Les résultats ne sont pas enregistrés.
+Le bouton « Arrêter » au milieu de l'écran met fin à la battle.
+
+## Battle à distance
+
+Deux joueurs s'affrontent sur les mêmes questions de kanji (kanji -> sens ou sens -> kanji) via le serveur WebSocket du TP,
+en suivant le protocole commun (`join`, `joinACK`, `ready`, `start_game`, `send_question`, `submit_answer`, `end_question`,
+`end_game`, `leave`). Le joueur qui crée la room est l'hôte : il génère les questions, valide les réponses et envoie les scores.
+Avant de créer la room, l'hôte choisit le niveau de la partie (kanji de grade <= ce niveau).
+
+L'URL du serveur et les identifiants fournis par l'enseignant se mettent dans `local.properties` (non versionné) :
+
+```
+battle.serverUrl=https://...
+battle.clientId=...
+battle.clientSecret=...
+```
+
 ## Calcul du grade
 
 Chaque question a une **difficulté** :

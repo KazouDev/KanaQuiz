@@ -8,6 +8,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -17,9 +18,11 @@ import androidx.compose.ui.Modifier
 import androidx.lifecycle.viewmodel.compose.viewModel
 import fr.enssat.kanaquiz.elevache.quiz.QuizGenerator
 import fr.enssat.kanaquiz.elevache.stats.GradeCalculator
+import fr.enssat.kanaquiz.elevache.ui.BattleScreen
 import fr.enssat.kanaquiz.elevache.ui.CreditsScreen
 import fr.enssat.kanaquiz.elevache.ui.HomeScreen
 import fr.enssat.kanaquiz.elevache.ui.KanaScreen
+import fr.enssat.kanaquiz.elevache.ui.LocalBattleScreen
 import fr.enssat.kanaquiz.elevache.ui.QuizScreen
 import fr.enssat.kanaquiz.elevache.ui.QuizSettingsScreen
 import fr.enssat.kanaquiz.elevache.ui.StatsScreen
@@ -31,6 +34,8 @@ enum class Screen {
     QUIZ_SETTINGS,
     QUIZ,
     STATS,
+    LOCAL_BATTLE,
+    BATTLE,
     CREDITS
 }
 
@@ -44,6 +49,8 @@ class MainActivity : ComponentActivity() {
                 val kanaViewModel: KanaViewModel = viewModel()
                 val quizViewModel: QuizViewModel = viewModel()
                 val statsViewModel: StatsViewModel = viewModel()
+                val battleViewModel: BattleViewModel = viewModel()
+                val localBattleViewModel: LocalBattleViewModel = viewModel()
                 val results by statsViewModel.results.collectAsState()
                 val quizGrade = GradeCalculator.quizGrade(results)
                 var screen by rememberSaveable { mutableStateOf(Screen.HOME) }
@@ -51,6 +58,9 @@ class MainActivity : ComponentActivity() {
                 BackHandler(enabled = screen != Screen.HOME) {
                     if (screen == Screen.QUIZ) {
                         screen = Screen.QUIZ_SETTINGS
+                    } else if (screen == Screen.BATTLE) {
+                        battleViewModel.leave()
+                        screen = Screen.HOME
                     } else {
                         screen = Screen.HOME
                     }
@@ -66,6 +76,16 @@ class MainActivity : ComponentActivity() {
                             onStats = { screen = Screen.STATS },
                             onQuiz = { screen = Screen.QUIZ_SETTINGS },
                             onExplore = { screen = Screen.EXPLORE },
+                            onLocalBattle = {
+                                val generator = QuizGenerator(
+                                    kanaViewModel.hiraganas,
+                                    kanaViewModel.katakanas,
+                                    kanaViewModel.kanjis
+                                )
+                                localBattleViewModel.start(generator, quizGrade)
+                                screen = Screen.LOCAL_BATTLE
+                            },
+                            onBattle = { screen = Screen.BATTLE },
                             onCredits = { screen = Screen.CREDITS },
                             modifier = modifier
                         )
@@ -105,6 +125,31 @@ class MainActivity : ComponentActivity() {
                             onBack = { screen = Screen.HOME },
                             modifier = modifier
                         )
+
+                        Screen.LOCAL_BATTLE -> LocalBattleScreen(
+                            viewModel = localBattleViewModel,
+                            onHome = { screen = Screen.HOME },
+                            modifier = modifier
+                        )
+
+                        Screen.BATTLE -> {
+                            LaunchedEffect(Unit) {
+                                val generator = QuizGenerator(
+                                    kanaViewModel.hiraganas,
+                                    kanaViewModel.katakanas,
+                                    kanaViewModel.kanjis
+                                )
+                                battleViewModel.open(quizGrade, generator)
+                            }
+                            BattleScreen(
+                                viewModel = battleViewModel,
+                                onQuit = {
+                                    battleViewModel.leave()
+                                    screen = Screen.HOME
+                                },
+                                modifier = modifier
+                            )
+                        }
 
                         Screen.CREDITS -> CreditsScreen(
                             onBack = { screen = Screen.HOME },
