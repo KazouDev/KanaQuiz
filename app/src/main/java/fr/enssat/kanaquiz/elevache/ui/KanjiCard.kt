@@ -32,7 +32,7 @@ fun KanjiCard(kanji: Kanji, modifier: Modifier = Modifier) {
             modifier = Modifier.padding(32.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Text(text = kanji.char, fontSize = 120.sp)
+            QuizText(text = kanji.char, inJapanese = true, fontSize = 120.sp)
             Text(
                 text = meanings,
                 style = MaterialTheme.typography.headlineSmall,

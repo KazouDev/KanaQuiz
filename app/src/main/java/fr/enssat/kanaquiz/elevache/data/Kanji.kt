@@ -21,8 +21,12 @@ data class Kanji(
         return info.meanings.firstOrNull { !it.contains("Radical") } ?: info.meanings.first()
     }
 
-    fun reading(): String {
+    fun readings(): List<String> {
         val kunReadings = info.readingsKun.map { it.replace(".", "").replace("-", "") }
-        return (info.readingsOn + kunReadings).first()
+        return info.readingsOn + kunReadings
+    }
+
+    fun reading(): String {
+        return readings().first()
     }
 }

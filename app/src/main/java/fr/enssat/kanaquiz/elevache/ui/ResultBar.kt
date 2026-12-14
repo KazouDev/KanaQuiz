@@ -15,6 +15,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
@@ -27,7 +31,14 @@ import fr.enssat.kanaquiz.elevache.ui.theme.WrongRed
 
 @Composable
 fun ResultBar(results: List<AnswerResult>, currentIndex: Int, dotSize: Dp = 24.dp) {
+    val correctCount = results.count { it == AnswerResult.CORRECT }
+    val wrongCount = results.count { it == AnswerResult.WRONG }
+    val markSize = with(LocalDensity.current) { (dotSize * 0.65f).toSp() }
+
     Column(
+        modifier = Modifier.clearAndSetSemantics {
+            contentDescription = "Bonnes réponses : $correctCount, erreurs : $wrongCount, sur ${results.size} questions"
+        },
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(dotSize / 4)
     ) {
@@ -39,13 +50,20 @@ fun ResultBar(results: List<AnswerResult>, currentIndex: Int, dotSize: Dp = 24.d
                         AnswerResult.WRONG -> WrongRed
                         AnswerResult.NOT_ANSWERED -> UnansweredGrey.copy(alpha = 0.4f)
                     }
+                    val mark = when (result) {
+                        AnswerResult.CORRECT -> "✓"
+                        AnswerResult.WRONG -> "✗"
+                        AnswerResult.NOT_ANSWERED -> ""
+                    }
                     var dot = Modifier
                         .size(dotSize)
                         .background(color, CircleShape)
                     if (rowIndex * 10 + i == currentIndex) {
                         dot = dot.border(2.dp, MaterialTheme.colorScheme.primary, CircleShape)
                     }
-                    Box(modifier = dot)
+                    Box(modifier = dot, contentAlignment = Alignment.Center) {
+                        Text(text = mark, color = Color.White, fontSize = markSize, lineHeight = markSize)
+                    }
                 }
             }
         }

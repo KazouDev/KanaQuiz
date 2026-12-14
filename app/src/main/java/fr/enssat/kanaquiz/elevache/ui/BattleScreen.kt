@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
@@ -27,7 +26,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -39,8 +37,8 @@ import fr.enssat.kanaquiz.elevache.battle.BattleQuestion
 import fr.enssat.kanaquiz.elevache.battle.DRAW
 import fr.enssat.kanaquiz.elevache.battle.QuestionKind
 import fr.enssat.kanaquiz.elevache.stats.MAX_KANJI_GRADE
-import fr.enssat.kanaquiz.elevache.ui.theme.CorrectGreen
-import fr.enssat.kanaquiz.elevache.ui.theme.WrongRed
+import fr.enssat.kanaquiz.elevache.ui.theme.correctTextColor
+import fr.enssat.kanaquiz.elevache.ui.theme.wrongTextColor
 
 @Composable
 fun BattleScreen(
@@ -66,7 +64,7 @@ fun BattleScreen(
                 modifier = Modifier.weight(1f)
             )
             TextButton(onClick = onQuit) {
-                Text("Quitter")
+                Text(if (viewModel.phase == BattlePhase.PLAYING) "Abandonner" else "Quitter")
             }
         }
 
@@ -75,7 +73,7 @@ fun BattleScreen(
             Text(text = error, color = MaterialTheme.colorScheme.error, textAlign = TextAlign.Center)
         }
 
-        if (viewModel.opponentLeft) {
+        if (viewModel.opponentLeft && viewModel.phase != BattlePhase.FINISHED) {
             Text(
                 text = "Ton adversaire a quitté la partie.",
                 color = MaterialTheme.colorScheme.error,
@@ -262,12 +260,14 @@ private fun Playing(viewModel: BattleViewModel) {
 
     val answerInJapanese = question.kind == QuestionKind.WORD
     for (answer in question.answers) {
-        BattleAnswerButton(
+        AnswerButton(
             text = answer,
             inJapanese = answerInJapanese,
-            myAnswer = viewModel.myAnswer,
-            correctAnswer = viewModel.correctAnswer,
-            onClick = { viewModel.selectAnswer(answer) }
+            isCorrect = answer == viewModel.correctAnswer,
+            isSelected = answer == viewModel.myAnswer,
+            showCorrection = viewModel.correctAnswer != null,
+            onClick = { viewModel.selectAnswer(answer) },
+            modifier = Modifier.fillMaxWidth()
         )
     }
 
@@ -276,7 +276,7 @@ private fun Playing(viewModel: BattleViewModel) {
     if (correctAnswer != null && opponentAnswer != null) {
         Text(
             text = "${viewModel.opponentName ?: "Adversaire"} a répondu : $opponentAnswer",
-            color = if (opponentAnswer == correctAnswer) CorrectGreen else WrongRed,
+            color = if (opponentAnswer == correctAnswer) correctTextColor() else wrongTextColor(),
             style = MaterialTheme.typography.titleMedium
         )
     }
@@ -337,53 +337,12 @@ private fun QuestionCard(question: BattleQuestion) {
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Text(text = instruction, style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center)
-            Text(
+            QuizText(
                 text = question.enonce,
-                fontSize = if (promptInJapanese) 96.sp else 36.sp,
-                textAlign = TextAlign.Center
+                inJapanese = promptInJapanese,
+                fontSize = if (promptInJapanese) 96.sp else 36.sp
             )
         }
-    }
-}
-
-@Composable
-private fun BattleAnswerButton(
-    text: String,
-    inJapanese: Boolean,
-    myAnswer: String?,
-    correctAnswer: String?,
-    onClick: () -> Unit
-) {
-    var backgroundColor = MaterialTheme.colorScheme.primary
-    var textColor = MaterialTheme.colorScheme.onPrimary
-    if (correctAnswer != null) {
-        if (text == correctAnswer) {
-            backgroundColor = CorrectGreen
-            textColor = Color.White
-        } else if (text == myAnswer) {
-            backgroundColor = WrongRed
-            textColor = Color.White
-        }
-    } else if (myAnswer != null && text == myAnswer) {
-        backgroundColor = MaterialTheme.colorScheme.tertiary
-        textColor = MaterialTheme.colorScheme.onTertiary
-    }
-
-    Button(
-        onClick = onClick,
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(64.dp),
-        colors = ButtonDefaults.buttonColors(
-            containerColor = backgroundColor,
-            contentColor = textColor
-        )
-    ) {
-        Text(
-            text = text,
-            fontSize = if (inJapanese) 28.sp else 18.sp,
-            textAlign = TextAlign.Center
-        )
     }
 }
 
@@ -403,6 +362,11 @@ private fun Finished(viewModel: BattleViewModel, onQuit: () -> Unit) {
         fontWeight = FontWeight.Bold,
         color = MaterialTheme.colorScheme.primary
     )
+    if (viewModel.hasForfeited) {
+        Text("Tu as abandonné la partie.")
+    } else if (viewModel.opponentLeft) {
+        Text("Ton adversaire a quitté la partie.")
+    }
     Scores(viewModel)
     ResultBars(viewModel, -1)
     Spacer(modifier = Modifier.height(16.dp))

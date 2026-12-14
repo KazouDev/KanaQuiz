@@ -10,6 +10,7 @@ import androidx.lifecycle.viewModelScope
 import fr.enssat.kanaquiz.elevache.data.Kana
 import fr.enssat.kanaquiz.elevache.data.KanaRepository
 import fr.enssat.kanaquiz.elevache.data.Kanji
+import fr.enssat.kanaquiz.elevache.quiz.QuizGenerator
 import fr.enssat.kanaquiz.elevache.tts.TtsManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -66,6 +67,10 @@ class KanaViewModel(application: Application) : AndroidViewModel(application) {
             }
             isLoading = false
         }
+    }
+
+    fun createGenerator(): QuizGenerator {
+        return QuizGenerator(hiraganas, katakanas, kanjis)
     }
 
     fun size(): Int {

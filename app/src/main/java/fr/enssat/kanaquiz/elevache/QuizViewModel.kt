@@ -96,19 +96,38 @@ class QuizViewModel(application: Application) : AndroidViewModel(application) {
             ttsManager.speak(question.pronunciation, 1.0f)
         }
 
-        waitJob = viewModelScope.launch {
-            delay(1000)
-            selectedAnswer = null
-            if (index < questions.size - 1) {
-                index++
-            } else {
-                isFinished = true
-                saveResult()
+        if (answer == question.correctAnswer) {
+            waitJob = viewModelScope.launch {
+                delay(1000)
+                next()
             }
         }
     }
 
+    fun next() {
+        if (selectedAnswer == null) {
+            return
+        }
+        selectedAnswer = null
+        if (index < questions.size - 1) {
+            index++
+        } else {
+            isFinished = true
+            saveResult()
+        }
+    }
+
+    fun abandon() {
+        waitJob?.cancel()
+        if (!isFinished && history.isNotEmpty()) {
+            saveResult()
+        }
+    }
+
     private fun saveResult() {
+        if (settings.debug) {
+            return
+        }
         val result = QuizResult(
             date = System.currentTimeMillis(),
             title = settings.title(),

@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
@@ -21,7 +20,9 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
@@ -34,9 +35,9 @@ import fr.enssat.kanaquiz.elevache.quiz.HistoryEntry
 import fr.enssat.kanaquiz.elevache.quiz.Question
 import fr.enssat.kanaquiz.elevache.quiz.QuestionType
 import fr.enssat.kanaquiz.elevache.quiz.QuizSettings
-import fr.enssat.kanaquiz.elevache.ui.theme.CorrectGreen
+import fr.enssat.kanaquiz.elevache.ui.theme.correctTextColor
 import fr.enssat.kanaquiz.elevache.ui.theme.MyApplicationTheme
-import fr.enssat.kanaquiz.elevache.ui.theme.WrongRed
+import fr.enssat.kanaquiz.elevache.ui.theme.wrongTextColor
 
 @Composable
 fun QuizScreen(
@@ -67,6 +68,7 @@ fun QuizScreen(
             results = viewModel.results,
             selectedAnswer = viewModel.selectedAnswer,
             onSelect = { viewModel.selectAnswer(it) },
+            onNext = { viewModel.next() },
             onListen = { viewModel.speakQuestion() },
             onQuit = onSettings,
             modifier = modifier
@@ -82,121 +84,121 @@ private fun QuizQuestion(
     results: List<AnswerResult>,
     selectedAnswer: String?,
     onSelect: (String) -> Unit,
+    onNext: () -> Unit,
     onListen: () -> Unit,
     onQuit: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(16.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically
+    Column(modifier = modifier.fillMaxSize()) {
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            Text(
-                text = "Question $number / ${results.size}",
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.weight(1f)
-            )
-            TextButton(onClick = onQuit) {
-                Text("Quitter")
-            }
-        }
-
-        ResultBar(results = results, currentIndex = number - 1)
-
-        Card(modifier = Modifier.fillMaxWidth()) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(24.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = question.type.instruction,
-                    style = MaterialTheme.typography.bodyLarge,
-                    textAlign = TextAlign.Center
+                    text = "Question $number / ${results.size}",
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.weight(1f)
                 )
-                Text(
-                    text = question.prompt,
-                    fontSize = if (question.type.promptInJapanese) 96.sp else 36.sp,
-                    textAlign = TextAlign.Center
-                )
-                if (question.hint != null) {
-                    Text(
-                        text = question.hint,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                TextButton(onClick = onQuit) {
+                    Text("Quitter")
                 }
-                if (settings.debug) {
+            }
+
+            ResultBar(results = results, currentIndex = number - 1)
+
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(24.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
                     Text(
-                        text = "Debug : bonne réponse = ${question.correctAnswer}",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.error
+                        text = question.type.instruction,
+                        style = MaterialTheme.typography.bodyLarge,
+                        textAlign = TextAlign.Center
                     )
-                }
-                if (settings.tts && question.type.canListen) {
-                    Spacer(modifier = Modifier.height(8.dp))
-                    FilledTonalButton(onClick = onListen) {
-                        Text("Écouter")
+                    QuizText(
+                        text = question.prompt,
+                        inJapanese = question.type.promptInJapanese,
+                        fontSize = if (question.type.promptInJapanese) 96.sp else 36.sp
+                    )
+                    if (question.hint != null) {
+                        Text(
+                            text = question.hint,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    if (settings.debug) {
+                        Text(
+                            text = "Debug : bonne réponse = ${question.correctAnswer}",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.error
+                        )
+                    }
+                    if (settings.tts && question.type.canListen) {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        FilledTonalButton(onClick = onListen) {
+                            Text("Écouter")
+                        }
                     }
                 }
             }
+
+            for (choice in question.choices) {
+                AnswerButton(
+                    text = choice,
+                    inJapanese = question.type.answerInJapanese,
+                    isCorrect = choice == question.correctAnswer,
+                    isSelected = choice == selectedAnswer,
+                    showCorrection = selectedAnswer != null,
+                    onClick = { onSelect(choice) },
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
         }
 
-        for (choice in question.choices) {
-            AnswerButton(
-                text = choice,
-                inJapanese = question.type.answerInJapanese,
-                isCorrect = choice == question.correctAnswer,
-                selectedAnswer = selectedAnswer,
-                onClick = { onSelect(choice) }
+        if (selectedAnswer != null) {
+            AnswerFeedback(
+                isCorrect = selectedAnswer == question.correctAnswer,
+                correctAnswer = question.correctAnswer,
+                onNext = onNext
             )
         }
     }
 }
 
 @Composable
-private fun AnswerButton(
-    text: String,
-    inJapanese: Boolean,
-    isCorrect: Boolean,
-    selectedAnswer: String?,
-    onClick: () -> Unit
-) {
-    var backgroundColor = MaterialTheme.colorScheme.primary
-    var textColor = MaterialTheme.colorScheme.onPrimary
-    if (selectedAnswer != null) {
-        if (isCorrect) {
-            backgroundColor = CorrectGreen
-            textColor = Color.White
-        } else if (text == selectedAnswer) {
-            backgroundColor = WrongRed
-            textColor = Color.White
-        }
-    }
-
-    Button(
-        onClick = onClick,
+private fun AnswerFeedback(isCorrect: Boolean, correctAnswer: String, onNext: () -> Unit) {
+    Column(
         modifier = Modifier
             .fillMaxWidth()
-            .height(64.dp),
-        colors = ButtonDefaults.buttonColors(
-            containerColor = backgroundColor,
-            contentColor = textColor
-        )
+            .padding(16.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Text(
-            text = text,
-            fontSize = if (inJapanese) 28.sp else 18.sp,
-            textAlign = TextAlign.Center
+            text = if (isCorrect) "Bonne réponse !" else "Raté, la bonne réponse était : $correctAnswer",
+            color = if (isCorrect) correctTextColor() else wrongTextColor(),
+            style = MaterialTheme.typography.titleMedium,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
         )
+        if (!isCorrect) {
+            Button(onClick = onNext, modifier = Modifier.fillMaxWidth()) {
+                Text("Suivant")
+            }
+        }
     }
 }
 
@@ -268,6 +270,7 @@ fun QuizQuestionPreview() {
             results = listOf(AnswerResult.CORRECT, AnswerResult.WRONG) + List(8) { AnswerResult.NOT_ANSWERED },
             selectedAnswer = null,
             onSelect = {},
+            onNext = {},
             onListen = {},
             onQuit = {}
         )

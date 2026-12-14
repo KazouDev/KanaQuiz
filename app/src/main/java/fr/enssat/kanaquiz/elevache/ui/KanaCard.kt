@@ -21,7 +21,7 @@ fun KanaCard(kana: Kana, modifier: Modifier = Modifier) {
             modifier = Modifier.padding(32.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Text(text = kana.char, fontSize = 120.sp)
+            QuizText(text = kana.char, inJapanese = true, fontSize = 120.sp)
             Text(text = kana.romaji, style = MaterialTheme.typography.headlineMedium)
         }
     }

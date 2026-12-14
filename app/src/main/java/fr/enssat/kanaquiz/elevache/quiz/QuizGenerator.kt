@@ -17,7 +17,9 @@ class QuizGenerator(
         val prompt: String,
         val answer: String,
         val hint: String?,
-        val pronunciation: String
+        val pronunciation: String,
+        val validPrompts: List<String>,
+        val validAnswers: List<String>
     )
 
     fun generate(settings: QuizSettings): List<Question> {
@@ -87,9 +89,9 @@ class QuizGenerator(
     private fun kanaItems(kanas: List<Kana>, type: QuestionType): List<Item> {
         return kanas.map { kana ->
             if (type == QuestionType.ROMAJI_TO_CHARACTER) {
-                Item(kana.char, kana.romaji, kana.char, null, kana.char)
+                Item(kana.char, kana.romaji, kana.char, null, kana.char, listOf(kana.romaji), listOf(kana.char))
             } else {
-                Item(kana.char, kana.char, kana.romaji, null, kana.char)
+                Item(kana.char, kana.char, kana.romaji, null, kana.char, listOf(kana.char), listOf(kana.romaji))
             }
         }
     }
@@ -98,11 +100,14 @@ class QuizGenerator(
         return kanjis.map { kanji ->
             val meaning = kanji.meaning()
             val reading = kanji.reading()
+            val characters = listOf(kanji.char)
+            val meanings = kanji.info.meanings
+            val readings = kanji.readings()
             when (type) {
-                QuestionType.CHARACTER_TO_MEANING -> Item(kanji.char, kanji.char, meaning, "Lecture : $reading", reading)
-                QuestionType.MEANING_TO_CHARACTER -> Item(kanji.char, meaning, kanji.char, "Lecture : $reading", reading)
-                QuestionType.CHARACTER_TO_READING -> Item(kanji.char, kanji.char, reading, "Sens : $meaning", reading)
-                else -> Item(kanji.char, reading, kanji.char, "Sens : $meaning", reading)
+                QuestionType.CHARACTER_TO_MEANING -> Item(kanji.char, kanji.char, meaning, "Lecture : $reading", reading, characters, meanings)
+                QuestionType.MEANING_TO_CHARACTER -> Item(kanji.char, meaning, kanji.char, "Lecture : $reading", reading, meanings, characters)
+                QuestionType.CHARACTER_TO_READING -> Item(kanji.char, kanji.char, reading, "Sens : $meaning", reading, characters, readings)
+                else -> Item(kanji.char, reading, kanji.char, "Sens : $meaning", reading, readings, characters)
             }
         }
     }
@@ -115,7 +120,7 @@ class QuizGenerator(
         difficulty: Int
     ): Question {
         val wrongAnswers = allItems
-            .filter { it.answer != item.answer && it.prompt != item.prompt }
+            .filter { it.answer !in item.validAnswers && item.prompt !in it.validPrompts }
             .map { it.answer }
             .distinct()
             .shuffled()

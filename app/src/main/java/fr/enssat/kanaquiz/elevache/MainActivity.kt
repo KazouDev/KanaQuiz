@@ -1,5 +1,6 @@
 package fr.enssat.kanaquiz.elevache
 
+import android.content.pm.ActivityInfo
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -12,17 +13,17 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewmodel.compose.viewModel
-import fr.enssat.kanaquiz.elevache.quiz.QuizGenerator
 import fr.enssat.kanaquiz.elevache.stats.GradeCalculator
 import fr.enssat.kanaquiz.elevache.ui.BattleScreen
 import fr.enssat.kanaquiz.elevache.ui.CreditsScreen
 import fr.enssat.kanaquiz.elevache.ui.HomeScreen
 import fr.enssat.kanaquiz.elevache.ui.KanaScreen
 import fr.enssat.kanaquiz.elevache.ui.LocalBattleScreen
+import fr.enssat.kanaquiz.elevache.ui.QuitDialog
 import fr.enssat.kanaquiz.elevache.ui.QuizScreen
 import fr.enssat.kanaquiz.elevache.ui.QuizSettingsScreen
 import fr.enssat.kanaquiz.elevache.ui.StatsScreen
@@ -39,6 +40,11 @@ enum class Screen {
     CREDITS
 }
 
+class NavigationViewModel : ViewModel() {
+    var screen by mutableStateOf(Screen.HOME)
+    var showQuitDialog by mutableStateOf(false)
+}
+
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -46,6 +52,7 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             MyApplicationTheme {
+                val navigation: NavigationViewModel = viewModel()
                 val kanaViewModel: KanaViewModel = viewModel()
                 val quizViewModel: QuizViewModel = viewModel()
                 val statsViewModel: StatsViewModel = viewModel()
@@ -53,46 +60,100 @@ class MainActivity : ComponentActivity() {
                 val localBattleViewModel: LocalBattleViewModel = viewModel()
                 val results by statsViewModel.results.collectAsState()
                 val quizGrade = GradeCalculator.quizGrade(results)
-                var screen by rememberSaveable { mutableStateOf(Screen.HOME) }
 
-                BackHandler(enabled = screen != Screen.HOME) {
-                    if (screen == Screen.QUIZ) {
-                        screen = Screen.QUIZ_SETTINGS
-                    } else if (screen == Screen.BATTLE) {
-                        battleViewModel.leave()
-                        screen = Screen.HOME
-                    } else {
-                        screen = Screen.HOME
+                val isPlaying = when (navigation.screen) {
+                    Screen.QUIZ -> !quizViewModel.isFinished
+                    Screen.LOCAL_BATTLE -> !localBattleViewModel.isFinished
+                    Screen.BATTLE -> battleViewModel.phase == BattlePhase.PLAYING
+                    else -> false
+                }
+
+                fun quit() {
+                    navigation.showQuitDialog = false
+                    when (navigation.screen) {
+                        Screen.QUIZ -> {
+                            quizViewModel.abandon()
+                            navigation.screen = Screen.QUIZ_SETTINGS
+                        }
+
+                        Screen.BATTLE -> {
+                            if (battleViewModel.phase == BattlePhase.PLAYING) {
+                                battleViewModel.forfeit()
+                            } else {
+                                battleViewModel.leave()
+                                navigation.screen = Screen.HOME
+                            }
+                        }
+
+                        else -> navigation.screen = Screen.HOME
                     }
+                }
+
+                fun askQuit() {
+                    if (isPlaying) {
+                        navigation.showQuitDialog = true
+                    } else {
+                        quit()
+                    }
+                }
+
+                LaunchedEffect(navigation.screen) {
+                    requestedOrientation = if (navigation.screen == Screen.LOCAL_BATTLE) {
+                        ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+                    } else {
+                        ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+                    }
+                }
+
+                LaunchedEffect(isPlaying) {
+                    if (!isPlaying) {
+                        navigation.showQuitDialog = false
+                    }
+                }
+
+                BackHandler(enabled = navigation.screen != Screen.HOME) {
+                    askQuit()
+                }
+
+                if (navigation.showQuitDialog && isPlaying) {
+                    QuitDialog(
+                        message = when (navigation.screen) {
+                            Screen.BATTLE -> "Si tu abandonnes, tu perds la battle et ton adversaire gagne."
+                            Screen.QUIZ -> if (quizViewModel.settings.debug) {
+                                "Ce quiz est en mode debug, il ne sera pas enregistré."
+                            } else {
+                                "Si tu as déjà répondu à une question, le quiz est enregistré et les questions restantes comptent comme fausses."
+                            }
+                            else -> "La battle en cours sera perdue."
+                        },
+                        confirmText = if (navigation.screen == Screen.BATTLE) "Abandonner" else "Quitter",
+                        onConfirm = { quit() },
+                        onDismiss = { navigation.showQuitDialog = false }
+                    )
                 }
 
                 Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
                     val modifier = Modifier.padding(innerPadding)
-                    when (screen) {
+                    when (navigation.screen) {
                         Screen.HOME -> HomeScreen(
                             isLoading = kanaViewModel.isLoading,
                             error = kanaViewModel.error,
                             grade = GradeCalculator.grade(results),
-                            onStats = { screen = Screen.STATS },
-                            onQuiz = { screen = Screen.QUIZ_SETTINGS },
-                            onExplore = { screen = Screen.EXPLORE },
+                            onStats = { navigation.screen = Screen.STATS },
+                            onQuiz = { navigation.screen = Screen.QUIZ_SETTINGS },
+                            onExplore = { navigation.screen = Screen.EXPLORE },
                             onLocalBattle = {
-                                val generator = QuizGenerator(
-                                    kanaViewModel.hiraganas,
-                                    kanaViewModel.katakanas,
-                                    kanaViewModel.kanjis
-                                )
-                                localBattleViewModel.start(generator, quizGrade)
-                                screen = Screen.LOCAL_BATTLE
+                                localBattleViewModel.start(kanaViewModel.createGenerator(), quizGrade)
+                                navigation.screen = Screen.LOCAL_BATTLE
                             },
-                            onBattle = { screen = Screen.BATTLE },
-                            onCredits = { screen = Screen.CREDITS },
+                            onBattle = { navigation.screen = Screen.BATTLE },
+                            onCredits = { navigation.screen = Screen.CREDITS },
                             modifier = modifier
                         )
 
                         Screen.EXPLORE -> KanaScreen(
                             viewModel = kanaViewModel,
-                            onBack = { screen = Screen.HOME },
+                            onBack = { navigation.screen = Screen.HOME },
                             modifier = modifier
                         )
 
@@ -100,59 +161,46 @@ class MainActivity : ComponentActivity() {
                             initialSettings = quizViewModel.settings,
                             quizGrade = quizGrade,
                             onStart = { settings ->
-                                val generator = QuizGenerator(
-                                    kanaViewModel.hiraganas,
-                                    kanaViewModel.katakanas,
-                                    kanaViewModel.kanjis
-                                )
-                                quizViewModel.start(settings, generator)
-                                screen = Screen.QUIZ
+                                quizViewModel.start(settings, kanaViewModel.createGenerator())
+                                navigation.screen = Screen.QUIZ
                             },
-                            onBack = { screen = Screen.HOME },
+                            onBack = { navigation.screen = Screen.HOME },
                             modifier = modifier
                         )
 
                         Screen.QUIZ -> QuizScreen(
                             viewModel = quizViewModel,
                             onReplay = { quizViewModel.replay(quizGrade) },
-                            onSettings = { screen = Screen.QUIZ_SETTINGS },
-                            onHome = { screen = Screen.HOME },
+                            onSettings = { askQuit() },
+                            onHome = { navigation.screen = Screen.HOME },
                             modifier = modifier
                         )
 
                         Screen.STATS -> StatsScreen(
                             results = results,
-                            onBack = { screen = Screen.HOME },
+                            onBack = { navigation.screen = Screen.HOME },
                             modifier = modifier
                         )
 
                         Screen.LOCAL_BATTLE -> LocalBattleScreen(
                             viewModel = localBattleViewModel,
-                            onHome = { screen = Screen.HOME },
+                            onHome = { askQuit() },
                             modifier = modifier
                         )
 
                         Screen.BATTLE -> {
                             LaunchedEffect(Unit) {
-                                val generator = QuizGenerator(
-                                    kanaViewModel.hiraganas,
-                                    kanaViewModel.katakanas,
-                                    kanaViewModel.kanjis
-                                )
-                                battleViewModel.open(quizGrade, generator)
+                                battleViewModel.open(quizGrade, kanaViewModel.createGenerator())
                             }
                             BattleScreen(
                                 viewModel = battleViewModel,
-                                onQuit = {
-                                    battleViewModel.leave()
-                                    screen = Screen.HOME
-                                },
+                                onQuit = { askQuit() },
                                 modifier = modifier
                             )
                         }
 
                         Screen.CREDITS -> CreditsScreen(
-                            onBack = { screen = Screen.HOME },
+                            onBack = { navigation.screen = Screen.HOME },
                             modifier = modifier
                         )
                     }

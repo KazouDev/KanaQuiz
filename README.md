@@ -5,12 +5,12 @@ Application Android (Kotlin + Jetpack Compose) pour apprendre les hiragana, kata
 ## Fonctionnalités
 
 - Page d'accueil : lancer un quiz, explorer les caractères, crédits
-- Quiz de 10 questions à 4 propositions sur les hiragana, katakana ou kanji (grade du quiz calculé à partir du grade du joueur), avec aide et synthèse vocale en option
+- Quiz de 5 à 20 questions (10 par défaut) à 4 propositions sur les hiragana, katakana ou kanji (grade du quiz calculé à partir du grade du joueur), avec aide et synthèse vocale en option
 - Parcours des hiragana, katakana et kanji avec les boutons Précédent / Suivant
 - Fiche kanji : traduction anglaise, lectures on / kun, grade
 - Prononciation par synthèse vocale japonaise, en alternant vitesse normale et lente
 
-- Quiz en mode Mix (tous les caractères et types de questions mélangés), de 5 à 20 questions
+- Quiz en mode Mix (tous les caractères et types de questions mélangés)
 - Grade du joueur affiché sur l'accueil, page de progression avec graphique, chiffres clés et derniers quiz
 
 ## Battle à deux
@@ -29,6 +29,9 @@ en suivant le protocole commun (`join`, `joinACK`, `ready`, `start_game`, `send_
 Avant de créer la room, l'hôte choisit le niveau de la partie (kanji de grade <= ce niveau).
 Pour que le client sache ce qu'a répondu l'hôte, l'hôte envoie aussi son `submit_answer` juste avant `end_question`
 (donc une fois que les deux ont répondu). Les autres implémentations peuvent l'ignorer.
+
+Pendant la partie, le bouton « Abandonner » (ou le bouton retour) demande une confirmation. Celui qui abandonne envoie `leave`
+et perd la battle ; l'autre joueur est déclaré vainqueur.
 
 L'URL du serveur et les identifiants fournis par l'enseignant se mettent dans `local.properties` (non versionné) :
 
@@ -52,6 +55,9 @@ Chaque question a une **difficulté** :
 
 À la fin d'un quiz, on calcule son **score** = somme des difficultés des questions réussies / nombre de questions.
 Exemple : quiz Kanji <= 3 (difficulté 4) avec 8/10 -> score = 4 x 0,8 = 3,2.
+
+Si le joueur quitte un quiz après avoir répondu à au moins une question, le quiz est enregistré et les questions restantes
+comptent comme fausses. Les quiz en mode debug ne sont pas enregistrés.
 
 Le **grade du joueur** = moyenne des scores de ses **10 derniers quiz** (fenêtre glissante). Il va de 0 à 9.
 

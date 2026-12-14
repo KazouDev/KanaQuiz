@@ -14,9 +14,9 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import fr.enssat.kanaquiz.elevache.quiz.HistoryEntry
 import fr.enssat.kanaquiz.elevache.quiz.PlayerAnswer
-import fr.enssat.kanaquiz.elevache.ui.theme.CorrectGreen
+import fr.enssat.kanaquiz.elevache.ui.theme.correctTextColor
 import fr.enssat.kanaquiz.elevache.ui.theme.MyApplicationTheme
-import fr.enssat.kanaquiz.elevache.ui.theme.WrongRed
+import fr.enssat.kanaquiz.elevache.ui.theme.wrongTextColor
 
 @Composable
 fun GameHistory(entries: List<HistoryEntry>, modifier: Modifier = Modifier) {
@@ -47,7 +47,7 @@ fun GameHistory(entries: List<HistoryEntry>, modifier: Modifier = Modifier) {
                     Text(text = entry.prompt, style = MaterialTheme.typography.titleLarge)
                     Text(
                         text = "Bonne réponse : ${entry.correctAnswer}",
-                        color = CorrectGreen,
+                        color = correctTextColor(),
                         fontWeight = FontWeight.Bold
                     )
                     for (playerAnswer in entry.answers) {
@@ -68,9 +68,9 @@ private fun PlayerAnswerLine(playerAnswer: PlayerAnswer, correctAnswer: String) 
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
     } else if (answer == correctAnswer) {
-        Text(text = "${playerAnswer.player} : $answer ✓", color = CorrectGreen)
+        Text(text = "${playerAnswer.player} : $answer ✓", color = correctTextColor())
     } else {
-        Text(text = "${playerAnswer.player} : $answer ✗", color = WrongRed)
+        Text(text = "${playerAnswer.player} : $answer ✗", color = wrongTextColor())
     }
 }
 

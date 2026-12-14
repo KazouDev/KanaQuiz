@@ -25,6 +25,7 @@ import fr.enssat.kanaquiz.elevache.quiz.PlayerAnswer
 import fr.enssat.kanaquiz.elevache.quiz.Question
 import fr.enssat.kanaquiz.elevache.quiz.QuestionType
 import fr.enssat.kanaquiz.elevache.quiz.QuizGenerator
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -61,7 +62,15 @@ class BattleViewModel : ViewModel() {
 
     private val socket = BattleSocket(
         onMessage = { text -> viewModelScope.launch { receive(text) } },
-        onError = { message -> viewModelScope.launch { error = message } }
+        onError = { message -> viewModelScope.launch { error = message } },
+        onConnected = {
+            viewModelScope.launch {
+                error = null
+                if (phase == BattlePhase.LOBBY) {
+                    refreshRooms()
+                }
+            }
+        }
     )
 
     private var generator: QuizGenerator? = null
@@ -90,6 +99,8 @@ class BattleViewModel : ViewModel() {
     var isReady by mutableStateOf(false)
         private set
     var opponentLeft by mutableStateOf(false)
+        private set
+    var hasForfeited by mutableStateOf(false)
         private set
     var amount by mutableIntStateOf(0)
         private set
@@ -136,7 +147,8 @@ class BattleViewModel : ViewModel() {
                 val token = withContext(Dispatchers.IO) { socket.login() }
                 socket.connect(token)
                 phase = BattlePhase.LOBBY
-                refreshRooms()
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 error = e.message ?: "Erreur de connexion"
             }
@@ -205,9 +217,29 @@ class BattleViewModel : ViewModel() {
         }
     }
 
+    fun forfeit() {
+        if (phase != BattlePhase.PLAYING) {
+            return
+        }
+        nextJob?.cancel()
+        send(Kind.LEAVE, JsonObject(emptyMap()))
+        hasForfeited = true
+        winner = opponentName ?: ""
+        phase = BattlePhase.FINISHED
+    }
+
+    private fun receiveLeave() {
+        nextJob?.cancel()
+        opponentLeft = true
+        if (phase == BattlePhase.PLAYING) {
+            winner = myName
+            phase = BattlePhase.FINISHED
+        }
+    }
+
     fun leave() {
         connectJob?.cancel()
-        if (phase != BattlePhase.CONNECTING && phase != BattlePhase.LOBBY) {
+        if (phase == BattlePhase.WAITING_OPPONENT || phase == BattlePhase.WAITING_READY || phase == BattlePhase.PLAYING) {
             send(Kind.LEAVE, JsonObject(emptyMap()))
         }
         socket.disconnect()
@@ -234,6 +266,7 @@ class BattleViewModel : ViewModel() {
         opponentGrade = 0
         isReady = false
         opponentLeft = false
+        hasForfeited = false
         amount = 0
         questionNumber = 0
         question = null
@@ -272,7 +305,7 @@ class BattleViewModel : ViewModel() {
         } catch (e: Exception) {
             return
         }
-        if (message.version != PROTOCOL_VERSION || message.user == myName) {
+        if (message.version != PROTOCOL_VERSION || message.user == myName || phase == BattlePhase.FINISHED) {
             return
         }
         try {
@@ -300,12 +333,15 @@ class BattleViewModel : ViewModel() {
             }
 
             Kind.READY -> {
-                if (phase == BattlePhase.WAITING_READY) {
+                if (phase == BattlePhase.WAITING_READY && message.user == opponentName) {
                     startGame()
                 }
             }
 
             Kind.SUBMIT_ANSWER -> {
+                if (message.user != opponentName) {
+                    return
+                }
                 val payload = json.decodeFromJsonElement<SubmitAnswerPayload>(message.payload)
                 if (payload.questionNumber == questionNumber && clientAnswer == null && correctAnswer == null) {
                     clientAnswer = payload.answer
@@ -313,7 +349,7 @@ class BattleViewModel : ViewModel() {
                 }
             }
 
-            Kind.LEAVE -> opponentLeft = true
+            Kind.LEAVE -> receiveLeave()
         }
     }
 
@@ -373,7 +409,7 @@ class BattleViewModel : ViewModel() {
                 phase = BattlePhase.FINISHED
             }
 
-            Kind.LEAVE -> opponentLeft = true
+            Kind.LEAVE -> receiveLeave()
         }
     }
 

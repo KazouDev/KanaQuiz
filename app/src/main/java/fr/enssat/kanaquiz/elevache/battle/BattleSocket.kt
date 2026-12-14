@@ -18,7 +18,8 @@ import java.net.URL
 
 class BattleSocket(
     private val onMessage: (String) -> Unit,
-    private val onError: (String) -> Unit
+    private val onError: (String) -> Unit,
+    private val onConnected: () -> Unit
 ) {
 
     private var socket: Socket? = null
@@ -40,6 +41,8 @@ class BattleSocket(
         val connection = URL("${BuildConfig.BATTLE_SERVER_URL}/auth/login").openConnection() as HttpURLConnection
         try {
             connection.requestMethod = "POST"
+            connection.connectTimeout = 10_000
+            connection.readTimeout = 10_000
             connection.setRequestProperty("accept", "application/json")
             connection.setRequestProperty("content-type", "application/json")
             connection.doOutput = true
@@ -67,6 +70,10 @@ class BattleSocket(
             if (message is JSONObject) {
                 onMessage(message.optString("text"))
             }
+        }
+
+        newSocket.on(Socket.EVENT_CONNECT) {
+            onConnected()
         }
 
         newSocket.on(Socket.EVENT_CONNECT_ERROR) {
