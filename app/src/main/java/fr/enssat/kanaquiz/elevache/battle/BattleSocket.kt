@@ -1,6 +1,5 @@
 package fr.enssat.kanaquiz.elevache.battle
 
-import fr.enssat.kanaquiz.elevache.BuildConfig
 import io.socket.client.Ack
 import io.socket.client.IO
 import io.socket.client.Manager
@@ -17,6 +16,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 class BattleSocket(
+    private val settings: ServerSettings,
     private val onMessage: (String) -> Unit,
     private val onError: (String) -> Unit,
     private val onConnected: () -> Unit
@@ -27,18 +27,18 @@ class BattleSocket(
     private var room = ""
 
     fun login(): String {
-        if (BuildConfig.BATTLE_SERVER_URL.isEmpty()) {
-            throw Exception("URL du serveur manquante : ajoutez battle.serverUrl dans local.properties")
-        }
-        if (BuildConfig.BATTLE_CLIENT_ID.isEmpty()) {
-            throw Exception("Identifiants manquants : ajoutez battle.clientId et battle.clientSecret dans local.properties")
+        val url = settings.url()
+        val clientId = settings.clientId()
+        val clientSecret = settings.clientSecret()
+        if (url.isEmpty() || clientId.isEmpty() || clientSecret.isEmpty()) {
+            throw Exception("Serveur non configuré : remplis l'adresse, l'identifiant et le secret dans les paramètres")
         }
         val body = buildJsonObject {
-            put("username", BuildConfig.BATTLE_CLIENT_ID)
-            put("password", BuildConfig.BATTLE_CLIENT_SECRET)
+            put("username", clientId)
+            put("password", clientSecret)
         }
 
-        val connection = URL("${BuildConfig.BATTLE_SERVER_URL}/auth/login").openConnection() as HttpURLConnection
+        val connection = URL("$url/auth/login").openConnection() as HttpURLConnection
         try {
             connection.requestMethod = "POST"
             connection.connectTimeout = 10_000
@@ -63,7 +63,7 @@ class BattleSocket(
         options.transports = arrayOf(WebSocket.NAME)
         options.auth = mapOf("token" to token)
 
-        val newSocket = IO.socket(BuildConfig.BATTLE_SERVER_URL, options)
+        val newSocket = IO.socket(settings.url(), options)
 
         newSocket.on("message") { args ->
             val message = args.firstOrNull()

@@ -23,16 +23,37 @@ Il faut :
 
 2. Ouvrir le dossier dans Android Studio et attendre la fin du chargement (il télécharge les bibliothèques tout seul).
 
-3. Pour jouer à distance, ajouter ces lignes dans le fichier `local.properties`, à la racine du projet :
+### Configurer la battle à distance
 
-   ```
-   battle.serverUrl=https://...
-   battle.clientId=...
-   battle.clientSecret=...
-   ```
+Cette étape sert seulement à jouer à distance. Tout le reste de l'application fonctionne sans.
 
-   Ces valeurs sont confidentiel. Le fichier n'est pas envoyé sur git.
-   Sans elles, tout le reste de l'application fonctionne.
+Il faut trois valeurs, données par l'enseignant : l'adresse du serveur, un identifiant et un secret.
+Il y a deux façons de les donner à l'application.
+
+**Dans l'application** (le plus simple, surtout si on a installé l'APK)
+
+1. Sur l'accueil, appuyer sur « Paramètres ».
+2. Remplir les trois champs, puis appuyer sur « Enregistrer ».
+
+L'application les garde en mémoire.
+
+**Dans le projet** (si on le lance avec Android Studio)
+
+1. Ouvrir `local.properties.example`, à la racine du projet.
+2. Copier ses trois lignes `battle.` à la fin du fichier `local.properties`. Android Studio crée ce fichier tout seul :
+   il ne faut pas le remplacer, car il contient aussi le chemin du SDK Android.
+3. Mettre les vraies valeurs, puis relancer l'application.
+
+Les champs des paramètres sont alors déjà remplis.
+
+**Si les deux sont remplis**, l'application utilise ce qui est enregistré dans ses paramètres.
+Le bouton « Valeurs par défaut » efface cette saisie et reprend les valeurs de `local.properties`.
+
+**Attention au secret**
+
+- `local.properties` n'est pas envoyé sur git. `local.properties.example` l'est : il ne doit contenir que des exemples.
+- Les valeurs de `local.properties` sont copiées dans l'APK, et on peut les y retrouver. Avant de partager un APK,
+  il faut donc retirer les trois lignes `battle.` et le reconstruire.
 
 ## Lancement
 
@@ -130,7 +151,8 @@ Les deux répondent aux mêmes 10 questions. Une bonne réponse vaut 1 point.
 
 **La battle à distance**
 
-1. L'application se connecte au serveur.
+1. L'application se connecte au serveur, avec les valeurs des paramètres. Si rien n'a été enregistré dans l'application,
+   elle prend celles de `local.properties`.
 2. Un joueur crée une room : c'est l'hôte. L'autre la rejoint et appuie sur « Je suis prêt ».
 3. L'hôte envoie les questions, vérifie les réponses et compte les points.
 4. Quand les deux ont répondu, on passe à la question suivante.

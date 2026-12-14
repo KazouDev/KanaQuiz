@@ -1,0 +1,6 @@
+# Copier ces lignes dans local.properties et remplacer les valeurs.
+# Ne jamais mettre les vraies valeurs dans ce fichier : il est envoyé sur git.
+
+battle.serverUrl=https://adresse-du-serveur
+battle.clientId=ton-identifiant
+battle.clientSecret=ton-secret

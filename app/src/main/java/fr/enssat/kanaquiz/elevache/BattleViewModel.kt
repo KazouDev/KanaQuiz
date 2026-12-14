@@ -1,10 +1,11 @@
 package fr.enssat.kanaquiz.elevache
 
+import android.app.Application
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.lifecycle.ViewModel
+import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import fr.enssat.kanaquiz.elevache.battle.BattleMessage
 import fr.enssat.kanaquiz.elevache.battle.BattleQuestion
@@ -17,6 +18,7 @@ import fr.enssat.kanaquiz.elevache.battle.Kind
 import fr.enssat.kanaquiz.elevache.battle.PROTOCOL_VERSION
 import fr.enssat.kanaquiz.elevache.battle.QuestionKind
 import fr.enssat.kanaquiz.elevache.battle.SendQuestionPayload
+import fr.enssat.kanaquiz.elevache.battle.ServerSettings
 import fr.enssat.kanaquiz.elevache.battle.StartGamePayload
 import fr.enssat.kanaquiz.elevache.battle.SubmitAnswerPayload
 import fr.enssat.kanaquiz.elevache.quiz.AnswerResult
@@ -53,7 +55,7 @@ enum class BattlePhase {
     FINISHED
 }
 
-class BattleViewModel : ViewModel() {
+class BattleViewModel(application: Application) : AndroidViewModel(application) {
 
     private val json = Json {
         ignoreUnknownKeys = true
@@ -61,6 +63,7 @@ class BattleViewModel : ViewModel() {
     }
 
     private val socket = BattleSocket(
+        settings = ServerSettings(application),
         onMessage = { text -> viewModelScope.launch { receive(text) } },
         onError = { message -> viewModelScope.launch { error = message } },
         onConnected = {

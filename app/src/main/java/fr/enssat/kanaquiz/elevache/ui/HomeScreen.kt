@@ -39,6 +39,7 @@ fun HomeScreen(
     onExplore: () -> Unit,
     onLocalBattle: () -> Unit,
     onBattle: () -> Unit,
+    onSettings: () -> Unit,
     onCredits: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -144,8 +145,13 @@ fun HomeScreen(
         }
 
         Spacer(modifier = Modifier.height(24.dp))
-        TextButton(onClick = onCredits) {
-            Text("Crédits")
+        Row {
+            TextButton(onClick = onSettings) {
+                Text("Paramètres")
+            }
+            TextButton(onClick = onCredits) {
+                Text("Crédits")
+            }
         }
     }
 }
@@ -163,6 +169,7 @@ fun HomeScreenPreview() {
             onExplore = {},
             onLocalBattle = {},
             onBattle = {},
+            onSettings = {},
             onCredits = {}
         )
     }

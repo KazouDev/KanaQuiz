@@ -26,6 +26,7 @@ import fr.enssat.kanaquiz.elevache.ui.LocalBattleScreen
 import fr.enssat.kanaquiz.elevache.ui.QuitDialog
 import fr.enssat.kanaquiz.elevache.ui.QuizScreen
 import fr.enssat.kanaquiz.elevache.ui.QuizSettingsScreen
+import fr.enssat.kanaquiz.elevache.ui.SettingsScreen
 import fr.enssat.kanaquiz.elevache.ui.StatsScreen
 import fr.enssat.kanaquiz.elevache.ui.theme.MyApplicationTheme
 
@@ -37,6 +38,7 @@ enum class Screen {
     STATS,
     LOCAL_BATTLE,
     BATTLE,
+    SETTINGS,
     CREDITS
 }
 
@@ -147,6 +149,7 @@ class MainActivity : ComponentActivity() {
                                 navigation.screen = Screen.LOCAL_BATTLE
                             },
                             onBattle = { navigation.screen = Screen.BATTLE },
+                            onSettings = { navigation.screen = Screen.SETTINGS },
                             onCredits = { navigation.screen = Screen.CREDITS },
                             modifier = modifier
                         )
@@ -198,6 +201,11 @@ class MainActivity : ComponentActivity() {
                                 modifier = modifier
                             )
                         }
+
+                        Screen.SETTINGS -> SettingsScreen(
+                            onBack = { navigation.screen = Screen.HOME },
+                            modifier = modifier
+                        )
 
                         Screen.CREDITS -> CreditsScreen(
                             onBack = { navigation.screen = Screen.HOME },
