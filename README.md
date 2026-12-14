@@ -1,90 +1,168 @@
 # KanaQuiz
 
-Application Android (Kotlin + Jetpack Compose) pour apprendre les hiragana, katakana et kanji jōyō.
+Une application Android pour apprendre à lire le japonais : hiragana, katakana et kanji.
 
-## Fonctionnalités
+On peut :
 
-- Page d'accueil : lancer un quiz, explorer les caractères, crédits
-- Quiz de 5 à 20 questions (10 par défaut) à 4 propositions sur les hiragana, katakana ou kanji (grade du quiz calculé à partir du grade du joueur), avec aide et synthèse vocale en option
-- Parcours des hiragana, katakana et kanji avec les boutons Précédent / Suivant
-- Fiche kanji : traduction anglaise, lectures on / kun, grade
-- Prononciation par synthèse vocale japonaise, en alternant vitesse normale et lente
+- parcourir les caractères et écouter leur prononciation ;
+- faire des quiz et suivre sa progression ;
+- jouer à deux, sur le même téléphone ou à distance.
 
-- Quiz en mode Mix (tous les caractères et types de questions mélangés)
-- Grade du joueur affiché sur l'accueil, page de progression avec graphique, chiffres clés et derniers quiz
+## Installation
 
-## Battle à deux
+Il faut :
 
-Deux joueurs s'affrontent sur le même téléphone, chacun d'un côté de l'écran (l'interface du haut est tournée de 180°).
-Ils reçoivent les mêmes 10 questions de kanji ; la question se termine quand les deux ont répondu, puis la correction s'affiche.
-Une bonne réponse vaut 1 point, le gagnant est celui qui a le plus de points. Les résultats ne sont pas enregistrés.
-Pendant la correction, chaque joueur voit ce qu'a répondu l'autre.
-Le bouton « Arrêter » au milieu de l'écran met fin à la battle.
+- une version récente d'Android Studio ;
+- un téléphone sous Android 7 ou plus, ou un émulateur.
 
-## Battle à distance
+1. Récupérer le projet :
 
-Deux joueurs s'affrontent sur les mêmes questions de kanji (kanji -> sens ou sens -> kanji) via le serveur WebSocket du TP,
-en suivant le protocole commun (`join`, `joinACK`, `ready`, `start_game`, `send_question`, `submit_answer`, `end_question`,
-`end_game`, `leave`). Le joueur qui crée la room est l'hôte : il génère les questions, valide les réponses et envoie les scores.
-Avant de créer la room, l'hôte choisit le niveau de la partie (kanji de grade <= ce niveau).
-Pour que le client sache ce qu'a répondu l'hôte, l'hôte envoie aussi son `submit_answer` juste avant `end_question`
-(donc une fois que les deux ont répondu). Les autres implémentations peuvent l'ignorer.
+   ```
+   git clone https://github.com/KazouDev/KanaQuiz.git
+   ```
 
-Pendant la partie, le bouton « Abandonner » (ou le bouton retour) demande une confirmation. Celui qui abandonne envoie `leave`
-et perd la battle ; l'autre joueur est déclaré vainqueur.
+2. Ouvrir le dossier dans Android Studio et attendre la fin du chargement (il télécharge les bibliothèques tout seul).
 
-L'URL du serveur et les identifiants fournis par l'enseignant se mettent dans `local.properties` (non versionné) :
+3. Pour jouer à distance, ajouter ces lignes dans le fichier `local.properties`, à la racine du projet :
+
+   ```
+   battle.serverUrl=https://...
+   battle.clientId=...
+   battle.clientSecret=...
+   ```
+
+   Ces valeurs sont confidentiel. Le fichier n'est pas envoyé sur git.
+   Sans elles, tout le reste de l'application fonctionne.
+
+## Lancement
+
+**Avec Android Studio** : choisir un téléphone ou un émulateur, puis cliquer sur Run ▶.
+
+**En ligne de commande**, avec un téléphone branché ou un émulateur ouvert :
 
 ```
-battle.serverUrl=https://...
-battle.clientId=...
-battle.clientSecret=...
+./gradlew installDebug
 ```
 
-## Historique de la partie
+Puis ouvrir KanaQuiz sur le téléphone.
 
-À la fin d'un quiz, d'une battle à deux ou d'une battle à distance, l'historique liste chaque question,
-la bonne réponse et ce que chaque joueur a cliqué (en vert si c'est juste, en rouge sinon).
+Si le bouton « Écouter » ne marche pas, il faut installer la voix japonaise dans les paramètres de synthèse vocale du téléphone.
 
-## Calcul du grade
+### Lancer les tests
 
-Chaque question a une **difficulté** :
+```
+./gradlew testDebugUnitTest
+```
 
-- hiragana / katakana : 1
-- kanji d'un quiz de grade `g` (kanji de grade <= g) : `g + 1`, donc de 2 à 9
+Ces tests vérifient la création des quiz et le calcul du grade.
 
-À la fin d'un quiz, on calcule son **score** = somme des difficultés des questions réussies / nombre de questions.
-Exemple : quiz Kanji <= 3 (difficulté 4) avec 8/10 -> score = 4 x 0,8 = 3,2.
+Deux autres tests se lancent sur un téléphone, depuis Android Studio :
 
-Si le joueur quitte un quiz après avoir répondu à au moins une question, le quiz est enregistré et les questions restantes
-comptent comme fausses. Les quiz en mode debug ne sont pas enregistrés.
+- `GenerateFakeResultsTest` ajoute 12 faux résultats, pour voir le graphique de progression ;
+- `CleanFakeResultsTest` supprime ces faux résultats, sans toucher aux vrais.
 
-Le **grade du joueur** = moyenne des scores de ses **10 derniers quiz** (fenêtre glissante). Il va de 0 à 9.
+## Petite doc technique
 
-Le **grade d'un quiz kanji** n'est pas choisi par le joueur : c'est son grade de joueur arrondi à l'entier inférieur
-(minimum 1, maximum 8). Les kanji sont tirés parmi ceux de grade <= ce grade. En réussissant ses quiz de grade `g`
-(score `g + 1`), le joueur fait monter sa moyenne et débloque les kanji du grade suivant.
+### Les bibliothèques
 
-Pourquoi ce choix :
+| Bibliothèque | À quoi elle sert | Pourquoi elle |
+| --- | --- | --- |
+| Jetpack Compose et Material 3 | Dessiner les écrans | On écrit l'interface en Kotlin, sans XML, et elle se met à jour toute seule |
+| ViewModel | Garder l'état d'un écran | Rien n'est perdu quand on tourne le téléphone |
+| Kotlinx Serialization | Lire et écrire du JSON | Simple à utiliser avec les `data class` |
+| Room | Enregistrer les résultats des quiz | Plus simple et plus sûr que d'écrire tout le SQL à la main |
+| MPAndroidChart | Afficher le graphique de progression | Le graphique est déjà prêt, il reste à lui donner les données |
+| Socket.IO | Jouer à distance | C'est ce qu'utilise le serveur du TP |
 
-- la difficulté pousse à monter de niveau : réussir parfaitement les kana plafonne à 1, il faut passer aux kanji pour progresser ;
-- le taux de réussite compte aussi : jouer un niveau trop dur avec beaucoup d'erreurs ne rapporte pas plus que réussir un niveau un peu plus simple ;
-- la fenêtre de 10 quiz fait que le grade reflète le niveau actuel et réagit vite aux progrès, sans s'effondrer après un seul mauvais quiz.
+La voix utilise `TextToSpeech`, déjà inclus dans Android.
 
-## Tests
+### Le rangement du code
 
-- Tests unitaires : `./gradlew testDebugUnitTest`
-- `GenerateFakeResultsTest` (androidTest) : insère 12 résultats factices dans la base, vérifie le calcul du grade et l'affichage du graphique.
-- `CleanFakeResultsTest` (androidTest) : supprime uniquement les résultats factices.
+Tout est dans `app/src/main/java/fr/enssat/kanaquiz/elevache` :
 
-`./gradlew connectedDebugAndroidTest` désinstalle l'application à la fin. Pour voir les résultats factices dans l'application,
-lancer `GenerateFakeResultsTest` depuis Android Studio (bouton Run à côté de la classe).
+| Emplacement | Contenu |
+| --- | --- |
+| `MainActivity.kt` | Le point de départ, et le passage d'un écran à l'autre |
+| `*ViewModel.kt` | La logique de chaque partie de l'application |
+| `ui/` | Les écrans et les éléments visuels |
+| `data/` | La lecture des caractères |
+| `quiz/` | La création des questions |
+| `stats/` | La base de données et le calcul du grade |
+| `battle/` | La communication avec le serveur |
+| `tts/` | La voix japonaise |
 
-## Bibliothèques
+Les caractères sont dans deux fichiers JSON, dans `app/src/main/res/raw`.
 
-- [Room](https://developer.android.com/training/data-storage/room) pour la base de données
-- [MPAndroidChart](https://github.com/PhilJay/MPAndroidChart) de Philipp Jahoda pour le graphique de progression
+### Comment ça marche
+
+L'écran affiche l'état du ViewModel. Quand on appuie sur un bouton, l'écran prévient le ViewModel.
+Le ViewModel change son état, et Compose redessine l'écran.
+
+**Un quiz**
+
+1. `QuizGenerator` tire des caractères au hasard, sans doublon.
+2. Pour chacun, il ajoute trois mauvaises réponses et mélange le tout.
+3. À la fin, le résultat est enregistré avec Room.
+
+Si on quitte un quiz en cours de route, les questions restantes comptent comme fausses.
+Si on n'a répondu à aucune question, ou si le mode debug est activé, rien n'est enregistré.
+
+**Le grade**
+
+Le grade est le niveau du joueur, de 0 à 9.
+
+- Une question sur un kana vaut 1 point.
+- Une question sur un kanji vaut le grade du quiz + 1.
+- Score d'un quiz = points gagnés / nombre de questions.
+- Grade du joueur = moyenne des scores de ses 10 derniers quiz.
+
+Exemple : 8 bonnes réponses sur 10 dans un quiz de kanji de grade 3 donnent 4 x 8 / 10 = 3,2.
+
+Le grade du quiz est celui du joueur, arrondi en dessous (entre 1 et 8). Les kanji proposés ont un grade inférieur ou égal.
+
+On a choisi ce calcul car il pousse à essayer des kanji plus difficiles.
+Et avec 10 quiz, le grade suit les progrès sans chuter après un seul mauvais résultat.
+
+**La battle sur un téléphone**
+
+Chaque joueur a une moitié de l'écran, et celle du haut est retournée.
+Les deux répondent aux mêmes 10 questions. Une bonne réponse vaut 1 point.
+
+**La battle à distance**
+
+1. L'application se connecte au serveur.
+2. Un joueur crée une room : c'est l'hôte. L'autre la rejoint et appuie sur « Je suis prêt ».
+3. L'hôte envoie les questions, vérifie les réponses et compte les points.
+4. Quand les deux ont répondu, on passe à la question suivante.
+
+Le serveur fait seulement passer les messages entre les deux téléphones.
+Quitter pendant la partie compte comme une défaite.
+
+Les messages sont en JSON et suivent le protocole commun du TP : `join`, `joinACK`, `ready`, `start_game`, `send_question`,
+`submit_answer`, `end_question`, `end_game` et `leave`.
+On a ajouté une chose : l'hôte envoie aussi sa réponse avec `submit_answer`, juste avant `end_question`, pour que l'autre joueur puisse la voir.
+
+Les résultats des battles ne changent pas le grade.
 
 ## Crédits
 
-Les données des kanji proviennent du projet [kanji-data](https://github.com/davidluzgouveia/kanji-data) de David Luz Gouveia.
+- Données des kanji : [kanji-data](https://github.com/davidluzgouveia/kanji-data), de David Luz Gouveia
+- Graphique : [MPAndroidChart](https://github.com/PhilJay/MPAndroidChart), de Philipp Jahoda
+
+Projet réalisé dans le cadre du TP Android de l'ENSSAT.
+
+## Utilisation de l'IA
+
+J'ai utilisé l'intelligence artificielle pour écrire le code de ce projet. La réflexion, elle, vient de moi : j'ai guidé l'IA tout au long du travail.
+
+**Ce que j'ai fait moi-même :**
+
+- choisir les bibliothèques
+- décider des tests à mettre en place
+- définir le fonctionnement de l'application et l'organisation du code
+- participer activement à la création du protocole commun pour la battle à distance.
+
+**Ce que l'IA a fait :**
+
+- écrire le code à partir de mes consignes
+- relire le projet et proposer des améliorations, dont quelques tests unitaires
